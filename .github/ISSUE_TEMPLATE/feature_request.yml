@@ -1,0 +1,20 @@
+name: Feature request / 機能の要望
+description: Support for a new version of the specification, or a change to the API. / 新しい版の仕様への対応や、API の変更
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do / やりたいこと
+      description: You can write in English or Japanese. / 英語でも日本語でも書けます。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal / 提案
+  - type: input
+    id: reference
+    attributes:
+      label: Part of the specification / 仕様書の該当箇所
+      placeholder: Ver. 2.6, table 3-20

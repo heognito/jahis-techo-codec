@@ -1,0 +1,10 @@
+jahis-techo-codec
+Copyright 2026 heognito
+
+This software reads data in the format defined by the following document:
+
+  JAHIS 電子版お薬手帳データフォーマット仕様書 Ver.2.6 (JAHIS技術文書 24-104)
+  Japanese Association of Healthcare Information Systems Industry (JAHIS)
+  https://www.jahis.jp/standard/detail/id=1124
+
+The document itself is not included. JAHIS has neither reviewed nor endorsed this software.

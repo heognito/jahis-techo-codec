@@ -1,0 +1,4 @@
+#!/bin/sh
+# Formats and checks the staged files, and stages the result. See lint-staged.config.js.
+set -e
+npx --no-install lint-staged

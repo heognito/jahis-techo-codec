@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability / 脆弱性
+    url: https://github.com/heognito/jahis-techo-codec/security/advisories/new
+    about: Report it in private, not in an issue. / 公開の Issue には書かず、非公開で知らせてください。

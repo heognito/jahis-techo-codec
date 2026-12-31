@@ -1,0 +1,47 @@
+name: Bug report / 不具合の報告
+description: Data is read incorrectly, or an unexpected error occurs. / 誤って読み取られる、想定外のエラーが出る
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste data from a real QR code.** It contains names, birth dates and illnesses. Replace every value with made-up text.
+
+        **本物の QR の中身を貼らないでください。** 氏名、生年月日、病気の情報が入っています。すべての値を架空のものに置き換えてください。
+
+        You can write in English or Japanese. / 英語でも日本語でも書けます。
+  - type: textarea
+    id: input
+    attributes:
+      label: Made-up data that shows the problem / 問題が起きる、架空のデータ
+      placeholder: |
+        JAHISTC08,1
+        1,見本 太郎,1,19800101,,,,,,,
+        5,20260401,1
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened, and what you expected / 起きたことと、期待したこと
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of jahis-techo-codec / 版
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Node.js or browser version / Node.js かブラウザの版
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Personal information / 個人情報
+      options:
+        - label: This issue contains no data of a real person. / 実在の人のデータは入っていません。
+          required: true

@@ -1,0 +1,76 @@
+{
+  "name": "jahis-techo-codec",
+  "version": "1.0.0",
+  "description": "Reads and writes JAHIS TC, the data in the QR codes of Japanese electronic medication notebooks (お薬手帳)",
+  "keywords": [
+    "jahis",
+    "jahistc",
+    "medication",
+    "prescription",
+    "pharmacy",
+    "qr-code",
+    "codec",
+    "parser",
+    "japan",
+    "お薬手帳"
+  ],
+  "homepage": "https://github.com/heognito/jahis-techo-codec#readme",
+  "bugs": "https://github.com/heognito/jahis-techo-codec/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/heognito/jahis-techo-codec.git"
+  },
+  "license": "Apache-2.0",
+  "author": "heognito",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./experimental": {
+      "types": "./dist/experimental/index.d.ts",
+      "default": "./dist/experimental/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "README.ja.md",
+    "CHANGELOG.md",
+    "CHANGELOG.ja.md"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node scripts/clean.ts && tsc --project tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node --test --experimental-test-coverage --test-coverage-include=src/** --test-coverage-lines=95 --test-coverage-branches=95 --test-coverage-functions=95 tests/*.test.ts",
+    "test:qr": "node --test tests/qr/*.test.ts",
+    "check:docs": "node scripts/check-docs.ts",
+    "check:licenses": "node scripts/check-licenses.ts",
+    "check:package": "node scripts/check-package.ts",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run test:qr && npm run check:docs && npm run check:licenses && npm run check:package",
+    "release:notes": "node scripts/release-notes.ts",
+    "release:tag": "node scripts/release-tag.ts",
+    "prepack": "npm run build",
+    "prepare": "node scripts/install-hooks.ts"
+  },
+  "devDependencies": {
+    "@mermaid-lint/core": "0.86.2",
+    "@mermaid-lint/prettier-plugin": "0.86.2",
+    "@types/node": "22.20.8",
+    "eslint": "9.39.5",
+    "lint-staged": "17.7.1",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0",
+    "zxing-wasm": "3.1.9"
+  }
+}
