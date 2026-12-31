@@ -6,11 +6,11 @@ For maintainers. Which number to raise is described in [Versioning](versioning.m
 
 ## Flow
 
-One command creates the tag and pushes it. Everything up to the draft is automatic. Publishing is always done by a person, because it cannot be undone.
+The version is prepared in a pull request. After it is merged, one command creates the tag and pushes it. Everything up to the draft is automatic. Publishing is always done by a person, because it cannot be undone.
 
 ```mermaid
 flowchart TB
-    prepare[Changelogs and version] --> tag["npm run release:tag -- --push"]
+    prepare[Pull request with<br>changelogs and version] -->|merge| tag["npm run release:tag -- --push"]
     tag -->|push of the tag| ci
 
     subgraph workflow[release workflow]
@@ -26,11 +26,11 @@ The `ci` workflow does not run on pushes or pull requests. To run it alone, choo
 
 ## Steps
 
-1. On an up-to-date `main`, add the version to `CHANGELOG.md` and `CHANGELOG.ja.md`.
+1. Create the branch `chore/release-v<version>` from an up-to-date `main`, and add the version to `CHANGELOG.md` and `CHANGELOG.ja.md`.
 2. Set the version: `npm version <version> --no-git-tag-version`
 3. Run all checks: `npm run check`
-4. Commit: `chore(release): v<version>`
-5. See what will happen: `npm run release:tag`
+4. Commit as `chore(release): v<version>`, open a pull request, and merge it.
+5. Update your `main` with `git pull --ff-only`, and see what will happen: `npm run release:tag`
 6. Tag and push: `npm run release:tag -- --push`
 7. Wait for the release workflow, open the draft on GitHub, and check the notes and files.
 8. Publish the draft.
@@ -56,4 +56,6 @@ The `ci` workflow does not run on pushes or pull requests. To run it alone, choo
 
 - **Private vulnerability reporting** is on. [Security](../SECURITY.md) depends on it.
 - A ruleset protects tags that match `v*` from being changed or deleted.
+- A ruleset protects `main` from force pushes and deletion, and requires a pull request for every change. It requires no approval, because a sole maintainer cannot approve their own pull request.
+- Pull requests can only be merged with a merge commit. Squash and rebase merging are off, so the commits stay as they were reviewed.
 - The default permission of workflows is read-only.

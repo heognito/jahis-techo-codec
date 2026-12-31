@@ -6,11 +6,11 @@
 
 ## 流れ
 
-1 つのコマンドで、タグを打って送る。下書きを作るところまでは自動で進む。公開は取り消せないので、必ず人が行う。
+版の準備は PR で行う。マージした後に、1 つのコマンドでタグを打って送る。下書きを作るところまでは自動で進む。公開は取り消せないので、必ず人が行う。
 
 ```mermaid
 flowchart TB
-    prepare[変更の記録と版] --> tag["npm run release:tag -- --push"]
+    prepare[変更の記録と版の PR] -->|マージする| tag["npm run release:tag -- --push"]
     tag -->|タグを送る| ci
 
     subgraph workflow[release のワークフロー]
@@ -26,11 +26,11 @@ flowchart TB
 
 ## 手順
 
-1. 最新の `main` で、`CHANGELOG.md` と `CHANGELOG.ja.md` に新しい版を書く。
+1. 最新の `main` からブランチ `chore/release-v<版>` を切り、`CHANGELOG.md` と `CHANGELOG.ja.md` に新しい版を書く。
 2. 版を変える: `npm version <版> --no-git-tag-version`
 3. すべての検査を行う: `npm run check`
-4. コミットする: `chore(release): v<版>`
-5. 何が起きるかを確かめる: `npm run release:tag`
+4. `chore(release): v<版>` としてコミットし、PR を出してマージする。
+5. `git pull --ff-only` で手元の `main` を最新にし、何が起きるかを確かめる: `npm run release:tag`
 6. タグを打って送る: `npm run release:tag -- --push`
 7. release のワークフローが終わるのを待ち、GitHub で下書きを開いて、説明とファイルを確かめる。
 8. 下書きを公開する。
@@ -56,4 +56,6 @@ flowchart TB
 
 - **脆弱性の非公開の報告**（Private vulnerability reporting）を有効にする。[脆弱性への対応](../SECURITY.ja.md)は、これを前提にしている。
 - ルールセットで、`v*` のタグを変えたり消したりできないようにする。
+- ルールセットで、`main` への強制 push と削除をできないようにし、どの変更にも PR を必須にする。管理する人が 1 人だと自分の PR を承認できないので、承認は必須にしない。
+- PR のマージは、マージコミットを作る方法だけにする。スカッシュとリベースは無効にし、確かめたコミットをそのまま残す。
 - ワークフローの初めの権限を、読むことだけにする。

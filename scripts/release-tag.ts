@@ -1,5 +1,6 @@
 /**
- * Tags the version in `package.json` and pushes it. The push starts the release workflow, which makes a draft release.
+ * Tags the version in `package.json` and pushes the tag. `main` only changes through pull requests, so the release
+ * commit must already be merged. The push starts the release workflow, which makes a draft release.
  *
  * Usage: npm run release:tag             check everything and show what would happen
  *        npm run release:tag -- --push   also create the tag and push it
@@ -24,20 +25,20 @@ if (git("tag", "--list", tag)) stop(`the tag ${tag} already exists.`);
 for (const file of CHANGELOGS) if (!readNotes(file, version)) stop(`${file} has no dated notes for ${version}.`);
 git("fetch", "--quiet", "origin");
 if (git("ls-remote", "--tags", "origin", `refs/tags/${tag}`)) stop(`the tag ${tag} already exists on origin.`);
-const isPublished = git("branch", "--remotes", "--list", "origin/main") !== "";
-if (isPublished && git("rev-list", "--count", "HEAD..origin/main") !== "0") stop("origin/main has newer commits.");
+if (git("rev-parse", "HEAD") !== git("rev-parse", "refs/remotes/origin/main")) {
+  stop("main is not the same as origin/main. Merge the pull request of the release, and pull.");
+}
 
 const commit = git("log", "-1", "--format=%h %s");
 if (!process.argv.includes("--push")) {
-  console.log(`Ready to tag ${tag} at "${commit}" and push main and the tag to ${git("remote", "get-url", "origin")}.`);
+  console.log(`Ready to tag ${tag} at "${commit}" and push the tag to ${git("remote", "get-url", "origin")}.`);
   console.log("Run `npm run release:tag -- --push` to do it.");
   process.exit(0);
 }
 
 git("tag", "--annotate", tag, "--message", tag);
 try {
-  // Atomic, so that a rejected branch does not leave a pushed tag behind.
-  execFileSync("git", ["push", "--atomic", "origin", "main", tag], { stdio: "inherit" });
+  execFileSync("git", ["push", "origin", `refs/tags/${tag}`], { stdio: "inherit" });
 } catch {
   git("tag", "--delete", tag);
   stop("the push failed, so the local tag was removed.");
