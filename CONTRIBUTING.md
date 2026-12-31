@@ -37,7 +37,7 @@ npm run check
 2. Create a branch from `main`.
 3. Commit the change together with its tests and documents.
 4. Run `npm run check`. GitHub does not run it for pull requests by itself.
-5. Open a pull request in English, using the template. Its title has the form of a commit message.
+5. Open a pull request in English, using the template. Its title has the form of a commit message. It is merged with a merge commit, so each commit stays in the history.
 
 ## Code
 
