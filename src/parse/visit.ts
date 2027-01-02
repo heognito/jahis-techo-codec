@@ -1,3 +1,4 @@
+import type { RepetitionLimit } from "../limits.ts";
 import { recordNumberOf, type Line } from "../lines.ts";
 import { CODE_SYSTEMS, COUNTED_FORMS, dosageFormOf, isDispensedByPharmacy, normalizeUnit } from "../spec/codes.ts";
 import { RECORDS } from "../spec/records.ts";
@@ -15,20 +16,32 @@ interface Drug {
   readonly cautions: string[];
 }
 
-/** Collects medications, and attaches the lines that belong to one by their position. */
-function collectDrugs(lines: readonly Line[], read: ValueReader): Drug[] {
+/**
+ * Collects medications, and attaches the lines that belong to one by their position.
+ * It warns about a line that belongs to the medication before it or after it when there is none.
+ */
+function collectDrugs(lines: readonly Line[], read: ValueReader, warn: (code: WarningCode) => void): Drug[] {
   const { doctor, medication, medicationSupplement, medicationCaution } = RECORDS;
   const drugs: Drug[] = [];
   let currentDoctor: string | null = null;
+  let isDoctorUsed = true;
+  const attach = (key: "supplements" | "cautions", text: string) => {
+    const drug = drugs.at(-1);
+    if (drug) drug[key].push(text);
+    else if (text) warn("unmapped_data");
+  };
   for (const line of lines) {
     switch (recordNumberOf(line)) {
       case doctor.number: {
         // This doctor prescribed everything until the next doctor line (table 3-19).
+        if (!isDoctorUsed) warn("unmapped_data");
         const department = read.text(line, doctor.at.department);
         currentDoctor = `${read.text(line, doctor.at.name)}${department && `（${department}）`}` || null;
+        isDoctorUsed = currentDoctor === null;
         break;
       }
       case medication.number:
+        isDoctorUsed = true;
         drugs.push({
           line,
           rp: read.text(line, medication.at.rp),
@@ -40,15 +53,19 @@ function collectDrugs(lines: readonly Line[], read: ValueReader): Drug[] {
         break;
       // These two have only an RP number, which several medications can share. They are about the one just before.
       case medicationSupplement.number:
-        drugs.at(-1)?.supplements.push(read.text(line, medicationSupplement.at.text));
+        attach("supplements", read.text(line, medicationSupplement.at.text));
         break;
       case medicationCaution.number:
-        drugs.at(-1)?.cautions.push(read.text(line, medicationCaution.at.text));
+        attach("cautions", read.text(line, medicationCaution.at.text));
         break;
     }
   }
+  if (!isDoctorUsed) warn("unmapped_data");
   return drugs;
 }
+
+/** Size of lines in bytes, to limit how often they are repeated. */
+const sizeOf = (lines: readonly Line[]): number => lines.reduce((total, { raw }) => total + raw.length, 0);
 
 /** Reads the code of a medication line. */
 function readCode(line: Line, read: ValueReader): MedicationCode | null {
@@ -63,6 +80,7 @@ function readMedications(
   lines: readonly Line[],
   read: ValueReader,
   warn: (code: WarningCode) => void,
+  limit: RepetitionLimit,
 ): Medication[] {
   const { medication, usage, usageSupplement } = RECORDS;
   // Grouped once, so that a crafted payload cannot make every medication scan every line.
@@ -73,6 +91,16 @@ function readMedications(
     );
   const usages = groupByRp(usage.number, usage.at.rp);
   const supplements = groupByRp(usageSupplement.number, usageSupplement.at.rp);
+  const drugsByRp = Map.groupBy(drugs, ({ rp }) => rp);
+  for (const [rp, { length }] of drugsByRp) {
+    const shared = [...(usages.get(rp)?.slice(0, 1) ?? []), ...(supplements.get(rp) ?? [])];
+    limit.repeat(sizeOf(shared), length);
+  }
+  // Directions without a medication, or second ones for the same medications, have no place in the result.
+  const isLeftOut =
+    [...usages].some(([rp, { length }]) => length > 1 || !drugsByRp.has(rp)) ||
+    [...supplements.keys()].some((rp) => !drugsByRp.has(rp));
+  if (isLeftOut) warn("unmapped_data");
 
   return drugs.map((drug) => {
     const usageLine = usages.get(drug.rp)?.[0];
@@ -107,7 +135,12 @@ const namesBy = <Key>(drugs: readonly Drug[], keyOf: (drug: Drug) => Key): Map<K
   new Map([...Map.groupBy(drugs, keyOf)].map(([key, group]) => [key, group.map(({ name }) => name)]));
 
 /** Collects free text, in a fixed order that does not depend on the order of the lines. */
-function readRemarks(drugs: readonly Drug[], lines: readonly Line[], read: ValueReader): Remark[] {
+function readRemarks(
+  drugs: readonly Drug[],
+  lines: readonly Line[],
+  read: ValueReader,
+  limit: RepetitionLimit,
+): Remark[] {
   const { prescriptionCaution } = RECORDS;
   /** Remarks about the whole visit. All of these records have the text in the same field. */
   const general = (kind: Remark["kind"], number: string, index: number): Remark[] =>
@@ -118,12 +151,24 @@ function readRemarks(drugs: readonly Drug[], lines: readonly Line[], read: Value
   const doctors = [...namesBy(drugs, ({ doctor }) => doctor)];
   const namedDoctors = doctors.filter((entry): entry is [string, string[]] => entry[0] !== null);
   const namesByRp = namesBy(drugs, ({ rp }) => rp);
+  const cautionsByRp = Map.groupBy(
+    lines.filter((line) => recordNumberOf(line) === prescriptionCaution.number),
+    (line) => read.text(line, prescriptionCaution.at.rp),
+  );
+  for (const [rp, { length }] of cautionsByRp) {
+    // Each name counts as at least one, because even an empty one takes space.
+    limit.repeat(
+      (namesByRp.get(rp) ?? []).reduce((total, name) => total + name.length + 1, 0),
+      length,
+    );
+  }
+  for (const { name, cautions } of drugs) limit.repeat(name.length, cautions.length);
 
   const remarks: Remark[] = [
-    // With a single doctor, there is no need to say which medications are theirs.
+    // When one doctor prescribed everything, there is no need to say which medications are theirs.
     ...namedDoctors.map(([text, names]) => ({
       kind: "doctor" as const,
-      medications: namedDoctors.length > 1 ? names : [],
+      medications: doctors.length > 1 ? names : [],
       text,
     })),
     ...general("pharmacist", RECORDS.pharmacist.number, RECORDS.pharmacist.at.name),
@@ -150,9 +195,14 @@ function readRemarks(drugs: readonly Drug[], lines: readonly Line[], read: Value
 function readPlaces(
   lines: readonly Line[],
   read: ValueReader,
+  warn: (code: WarningCode) => void,
 ): Pick<RecordContent, "visitedOn" | "dispensedOn" | "hospital" | "pharmacy"> {
   const { date, dispenser, prescriber } = RECORDS;
-  const lineOf = (number: string) => lines.find((line) => recordNumberOf(line) === number);
+  const lineOf = (number: string) => {
+    const [first, ...others] = lines.filter((line) => recordNumberOf(line) === number);
+    if (others.length > 0) warn("unmapped_data");
+    return first;
+  };
   const dateLine = lineOf(date.number);
   const dispenserLine = lineOf(dispenser.number);
   const prescriberLine = lineOf(prescriber.number);
@@ -162,17 +212,25 @@ function readPlaces(
   const prescriberName = prescriberLine ? read.text(prescriberLine, prescriber.at.name) || null : null;
   const feeTable = dispenserLine ? read.text(dispenserLine, dispenser.at.feeTable) : "";
   // Record 5 is the date of dispensing for a pharmacy, and of prescription for a hospital (table 3-15).
-  return isDispensedByPharmacy(feeTable, prescriberLine !== undefined)
+  const isPharmacy = isDispensedByPharmacy(feeTable, prescriberLine !== undefined);
+  // A hospital that dispensed by itself is also the one that prescribed, so there is no place for another.
+  if (!isPharmacy && prescriberName) warn("unmapped_data");
+  return isPharmacy
     ? { visitedOn: null, dispensedOn: day, hospital: prescriberName, pharmacy: dispenserName }
     : { visitedOn: day, dispensedOn: null, hospital: dispenserName, pharmacy: null };
 }
 
 /** Reads one visit, from its date line up to the next one. */
-export function readVisit(lines: readonly Line[], read: ValueReader, warn: (code: WarningCode) => void): RecordContent {
-  const drugs = collectDrugs(lines, read);
+export function readVisit(
+  lines: readonly Line[],
+  read: ValueReader,
+  warn: (code: WarningCode) => void,
+  limit: RepetitionLimit,
+): RecordContent {
+  const drugs = collectDrugs(lines, read, warn);
   return {
-    ...readPlaces(lines, read),
-    medications: readMedications(drugs, lines, read, warn),
-    remarks: readRemarks(drugs, lines, read),
+    ...readPlaces(lines, read, warn),
+    medications: readMedications(drugs, lines, read, warn, limit),
+    remarks: readRemarks(drugs, lines, read, limit),
   };
 }

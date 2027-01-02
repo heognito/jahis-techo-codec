@@ -146,6 +146,34 @@ describe("parse", () => {
     assert.deepEqual([record!.medications, record!.warnings], [[], ["unmapped_data"]]);
   });
 
+  it("warns about every line that has no place in the result", () => {
+    const drug = "201,1,ﾃｽﾄ錠,3,錠,1,,1";
+    const usage = "301,1,毎食後,7,日分,1,1,,1";
+    const warningsOf = (...lines: string[]) => recordsOf([VERSION, PATIENT, ...lines])[0]!.warnings;
+    const visit = ["5,20260401,1", PHARMACY, HOSPITAL];
+    assert.deepEqual(warningsOf(...visit, "55,見本 次郎,,1", drug, usage), []);
+    for (const lines of [
+      [...visit, drug, usage, "301,1,就寝前,14,日分,1,1,,1"],
+      [...visit, drug, usage, "301,2,就寝前,14,日分,1,1,,1"],
+      [...visit, drug, usage, "311,2,一包化,1"],
+      [...visit, "281,1,粉砕,1", drug, usage],
+      [...visit, "291,1,お酒を控える,1", drug, usage],
+      [...visit, drug, usage, "55,見本 次郎,,1"],
+      [...visit, "55,見本 次郎,,1", "55,見本 四郎,,1", drug, usage],
+      [...visit, PHARMACY, drug, usage],
+      [...visit, HOSPITAL, drug, usage],
+      ["5,20260401,1", "11,見本病院,13,1,,,,,1", HOSPITAL, drug, usage],
+      ["1,見本 花子,2,19900101", ...visit, drug, usage],
+    ]) {
+      assert.deepEqual(warningsOf(...lines), ["unmapped_data"], lines.join("|"));
+    }
+  });
+
+  it("does not name a doctor for a medication before the first doctor", () => {
+    const [record] = recordsOf([VERSION, "5,20260401,1", "201,1,A,1,錠", "55,見本 次郎,,1", "201,2,B,1,錠"]);
+    assert.deepEqual(record!.remarks, [{ kind: "doctor", medications: ["B"], text: "見本 次郎" }]);
+  });
+
   it("reads every known version in the same way, and warns only about newer ones", () => {
     const [, ...lines] = simple();
     const expected = recordsOf(simple()).map(contentOf);

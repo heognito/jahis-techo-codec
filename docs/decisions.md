@@ -28,6 +28,8 @@ People want to delete one visit without leaving its content in the original of a
 
 **Accepted**: the payload of a record is not identical to the scanned bytes when these held several records.
 
+**Accepted**: the shared lines are repeated, so the result can be much larger than the data. Above about 16 MB of repetition, `too_complex` stops the reading, because a payload of 50 kB could otherwise use up the memory. An application cannot prevent this with a limit for the size alone, as a real notebook can be larger than that.
+
 ## Amounts are strings
 
 `0.1` cannot be stored exactly as a number. Amounts of medicine must not change by rounding, so the application chooses how to calculate.

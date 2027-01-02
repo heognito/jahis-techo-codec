@@ -1,3 +1,4 @@
+import { createRepetitionLimit } from "./limits.ts";
 import { recordNumberOf, type Line } from "./lines.ts";
 import { segmentPayload } from "./segments.ts";
 import { dosageFormOf, HISTORY_LABELS, isDispensedByPharmacy, normalizeUnit, SEX_LABELS } from "./spec/codes.ts";
@@ -30,7 +31,13 @@ interface Draft {
   readonly dispenserCategory: "pharmacy" | "hospital";
   readonly hasSeveralDoctors: boolean;
   /** Items about the doctor of the medications that follow. */
-  doctor: SlipItem[];
+  doctor: readonly SlipItem[];
+  /** The doctor last written on each group, when there are several. */
+  readonly doctors: Map<MutableGroup, readonly SlipItem[]>;
+  /** Whether {@link doctor} has a place on the slip already. */
+  isDoctorWritten: boolean;
+  /** Groups that have a dosage form and a quantity already. */
+  readonly withUsage: Set<MutableGroup>;
   /** The last medication, which records 281 and 291 are about. */
   medication: MutableMedication | undefined;
   /** Over-the-counter medicines by their serial number, to attach their ingredients. */
@@ -54,6 +61,12 @@ function groupOf({ groups }: Draft, key: string): MutableGroup {
 
 /** The group of an RP number. The prefix keeps it apart from over-the-counter medicines, which have none. */
 const rpGroupOf = (draft: Draft, rp: string): MutableGroup => groupOf(draft, `rp ${rp}`);
+
+/** Writes a doctor on the whole slip, if no group has them. */
+function finishDoctor(draft: Draft): void {
+  if (!draft.isDoctorWritten) draft.prescriber.push(...draft.doctor);
+  draft.isDoctorWritten = true;
+}
 
 /** Adds one line to a draft. */
 type Handler = (draft: Draft, line: Line) => void;
@@ -128,7 +141,10 @@ const HANDLERS: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   [
     RECORDS.date.number,
     (draft, line) => {
-      draft.date = read.date(line, RECORDS.date.at.date);
+      const { at } = RECORDS.date;
+      draft.date = read.date(line, at.date);
+      // Kept as written, so that a person can still read it.
+      if (!draft.date) draft.notes.push(...item("日付", read.text(line, at.date)));
     },
   ],
   [
@@ -162,12 +178,14 @@ const HANDLERS: ReadonlyMap<string, Handler> = new Map<string, Handler>([
     RECORDS.doctor.number,
     (draft, line) => {
       const { at } = RECORDS.doctor;
+      finishDoctor(draft);
       // This doctor prescribed everything until the next doctor line (table 3-19).
       draft.doctor = [
         ...item("処方医", read.text(line, at.name), "doctor"),
         ...item("診療科", read.text(line, at.department), "doctor"),
       ];
-      if (!draft.hasSeveralDoctors) draft.prescriber.push(...draft.doctor);
+      draft.isDoctorWritten = false;
+      if (!draft.hasSeveralDoctors) finishDoctor(draft);
     },
   ],
   [
@@ -176,7 +194,11 @@ const HANDLERS: ReadonlyMap<string, Handler> = new Map<string, Handler>([
       const { at } = RECORDS.medication;
       const group = rpGroupOf(draft, read.text(line, at.rp));
       // Doctors are written per group only when there are several.
-      if (draft.hasSeveralDoctors && group.medications.length === 0) group.notes.push(...draft.doctor);
+      if (draft.hasSeveralDoctors && draft.doctors.get(group) !== draft.doctor) {
+        group.notes.push(...draft.doctor);
+        draft.doctors.set(group, draft.doctor);
+        draft.isDoctorWritten = true;
+      }
       const amount = read.amount(line, at.doseAmount) ?? read.text(line, at.doseAmount);
       draft.medication = {
         name: read.text(line, at.name),
@@ -206,9 +228,16 @@ const HANDLERS: ReadonlyMap<string, Handler> = new Map<string, Handler>([
       const { at } = RECORDS.usage;
       const group = rpGroupOf(draft, read.text(line, at.rp));
       const text = read.text(line, at.text);
-      group.dosageForm = dosageFormOf(read.text(line, at.dosageForm)) ?? null;
+      const quantity = `${read.text(line, at.count)}${read.text(line, at.countUnit)}`;
       if (text) group.usage.push(text);
-      group.quantity = `${read.text(line, at.count)}${read.text(line, at.countUnit)}` || null;
+      if (draft.withUsage.has(group)) {
+        // `parse()` uses the first directions too. The quantity of others must not replace it.
+        group.notes.push(...item("数量", quantity));
+        return;
+      }
+      draft.withUsage.add(group);
+      group.dosageForm = dosageFormOf(read.text(line, at.dosageForm)) ?? null;
+      group.quantity = quantity || null;
     },
   ],
   [
@@ -258,9 +287,13 @@ const HANDLERS: ReadonlyMap<string, Handler> = new Map<string, Handler>([
 
 /** Prepares a draft with what has to be known before the first line is added. */
 function createDraft(lines: readonly Line[]): Draft {
-  const { dispenser, prescriber, doctor } = RECORDS;
+  const { dispenser, prescriber, doctor, medication } = RECORDS;
   const linesOf = (number: string) => lines.filter((line) => recordNumberOf(line) === number);
   const [dispenserLine] = linesOf(dispenser.number);
+  // A medication before the only doctor was not prescribed by them.
+  const first = lines.find((line) => [doctor.number, medication.number].includes(recordNumberOf(line)));
+  const doctorCount = linesOf(doctor.number).length;
+  const isBeforeDoctor = first !== undefined && recordNumberOf(first) === medication.number;
   const feeTable = dispenserLine ? read.text(dispenserLine, dispenser.at.feeTable) : "";
   return {
     date: null,
@@ -270,8 +303,11 @@ function createDraft(lines: readonly Line[]): Draft {
     notes: [],
     dispenser: [],
     dispenserCategory: isDispensedByPharmacy(feeTable, linesOf(prescriber.number).length > 0) ? "pharmacy" : "hospital",
-    hasSeveralDoctors: linesOf(doctor.number).length > 1,
+    hasSeveralDoctors: doctorCount > 1 || (doctorCount === 1 && isBeforeDoctor),
     doctor: [],
+    doctors: new Map(),
+    isDoctorWritten: true,
+    withUsage: new Set(),
     medication: undefined,
     otc: new Map(),
   };
@@ -287,8 +323,10 @@ function layOutSlip(lines: readonly Line[]): Slip {
     // Nobody knows what an unknown record or an added field holds, so it is marked as personal.
     const layout = handle && layoutOf(number);
     const unknown = layout ? line.fields.slice(layout.fields.length + 1) : [line.fields.join(",")];
-    draft.notes.push(...unknown.flatMap((text) => item(null, text, "note")));
+    // One by one, because a line can have more fields than a function can take arguments.
+    for (const text of unknown) draft.notes.push(...item(null, text, "note"));
   }
+  finishDoctor(draft);
   const { date, patient, prescriber, groups, notes, dispenser } = draft;
   return { date, patient, prescriber, groups: [...groups.values()], notes, dispenser };
 }
@@ -300,10 +338,10 @@ function layOutSlip(lines: readonly Line[]): Slip {
  * whether it holds personal information, so that it can be hidden.
  * @param payload a complete payload, or {@link NotebookRecord.payload}
  * @param options the encoding of bytes. A string needs none
- * @throws {JahisTcError} `not_jahis_tc` or `split_payload`
+ * @throws {JahisTcError} `not_jahis_tc`, `split_payload` or `too_complex`
  */
 export function layOutSlips(payload: Uint8Array, options?: ReadOptions): Slip[];
 export function layOutSlips(payload: string): Slip[];
 export function layOutSlips(payload: Payload, options?: ReadOptions): Slip[] {
-  return segmentPayload(payload, options).segments.map(({ lines }) => layOutSlip(lines));
+  return segmentPayload(payload, options, createRepetitionLimit()).segments.map(({ lines }) => layOutSlip(lines));
 }

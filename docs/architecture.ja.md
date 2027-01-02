@@ -34,12 +34,14 @@ flowchart TB
     split[split.ts<br>分割されたデータ]
     version[version.ts<br>データの見分け]
     values[values.ts<br>日付と量]
+    limits[limits.ts<br>繰り返しの上限]
     lines[lines.ts<br>バイト列と行]
     input[input.ts<br>文字コード]
     spec[spec/<br>項目とコード]
 
     index --> parse & describe & slip
     parse & slip --> segments
+    segments --> limits
     segments --> split
     describe & split --> version
     parse & describe & slip --> values
@@ -60,6 +62,7 @@ flowchart TB
 | `version.ts` | データの種類と版を見分ける |
 | `split.ts` | 分割されたデータを見つけ、組に分け、つなぐ |
 | `segments.ts` | データを記録ごとに分ける。`parse()` と `layOutSlips()` が一緒に使うので、必ず一致する |
+| `limits.ts` | 結果の中で同じ内容を繰り返しすぎるデータを止める |
 | `parse/` | 記録を作る。`visit.ts` は受診、`self-purchase.ts` は市販薬を扱う |
 | `describe.ts` | すべての行に見出しを付ける |
 | `slip.ts` | 記録をシールの形に並べる。レコードの種類ごとに、処理を 1 つ持つ |
@@ -158,6 +161,7 @@ classDiagram
 | --- | --- |
 | 壊れたデータで止まる | 投げるのは `JahisTcError` だけとする。でたらめに壊したデータを、すべての関数に渡して試す |
 | 細工したデータで時間がかかる | 行は 1 度だけまとめ、長さに比例する時間で終わる正規表現だけを使う。時間を測るテストがある |
+| 小さいのに、結果が巨大になるデータ | 共通の行を繰り返す量を、`too_complex` で制限する |
 | `constructor` や `__proto__` のようなコード | オブジェクトではなく `Map` で引く |
 | 書き出す文が、余分なレコードを作る | 制御文字はエラーにし、カンマは全角にする |
 | 個人情報がログに残る | エラーの文は決まったものだけにし、ログを書かない |

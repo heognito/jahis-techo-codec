@@ -75,6 +75,32 @@ suite("hostile input", () => {
     assert.ok(performance.now() - start < 10_000);
   });
 
+  it("accepts a line with more fields than a function can take arguments", () => {
+    const wide = ",x".repeat(300_000);
+    const [slip] = layOutSlips([VERSION, "5,20260401,1", `201,1,a,1,g${wide}`, `999${wide}`].join("\r\n"));
+    assert.ok(slip!.notes.length > 290_000);
+  });
+
+  it("refuses small data whose result would use up the memory", () => {
+    const repeat = (line: string) => Array.from({ length: 20_000 }, () => line);
+    const visits = [VERSION, ...repeat("4,a"), ...repeat("5")].join("\n");
+    for (const read of [parse, layOutSlips]) assert.throws(() => read(visits), { code: "too_complex" });
+    for (const shared of ["311,1,a", "391,1,a"]) {
+      const payload = [VERSION, "5", ...repeat("201,1"), ...repeat(shared)].join("\n");
+      assert.throws(() => parse(payload), { code: "too_complex" });
+    }
+    const cautions = [VERSION, "5", `201,1,${"a".repeat(100_000)}`, ...repeat("291,1,a")].join("\n");
+    assert.throws(() => parse(cautions), { code: "too_complex" });
+  });
+
+  it("reads a notebook of many years", () => {
+    const shared = Array.from({ length: 200 }, (_, index) => `4,${"メモ".repeat(10)}${index},,2`);
+    const visits = Array.from({ length: 1_000 }, () => simple().slice(2)).flat();
+    const payload = [VERSION, ...shared, ...visits].join("\r\n");
+    assert.equal(parse(payload).records.length, 1_000);
+    assert.equal(layOutSlips(payload).length, 1_000);
+  });
+
   it("does not put the content in error messages", () => {
     for (const payload of [
       new TextEncoder().encode("SECRET"),

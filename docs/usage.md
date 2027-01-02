@@ -37,7 +37,7 @@ import { readFile } from "node:fs/promises";
 const payload = await readFile("notebook.csv"); // A Buffer is a Uint8Array.
 ```
 
-The library has no size limit. If anyone can send you data, limit its size before you call it.
+The library has no limit for the size of the data. If anyone can send you data, limit its size before you call it. There is only a limit for repetition: each record repeats the lines about the patient, so crafted data could use up the memory. Data that would repeat more than about 16 MB causes `too_complex`. A real notebook does not come near it.
 
 ## Reading records
 
@@ -144,7 +144,7 @@ Broken values do not stop the reading. They become `null`, and `record.warnings`
 | `invalid_value` | A date, amount or count could not be read | Ask the person to fill it in |
 | `missing_dosage_form` | There is no known dosage form, so `internal` was assumed | Ask the person to choose it |
 | `missing_unit` | A medication has no unit | Ask the person to fill it in |
-| `unmapped_data` | Some records have no place in the result | Offer to show the original by `describe()` |
+| `unmapped_data` | Some lines have no place in the result, such as allergies or second directions for the same medicine | Offer to show the original by `describe()` |
 
 The patient belongs to no record, so values of the patient that cannot be read become `null` without a warning.
 
@@ -156,6 +156,7 @@ Only data that cannot be read at all causes an error. It is always a `JahisTcErr
 | ------------------ | ---------------------------------- | ----------------------------------------------------- |
 | `not_jahis_tc`     | All functions except `isJahisTc()` | The data is something else                            |
 | `split_payload`    | `parse()`, `layOutSlips()`         | It is one part of a divided set. Join the parts first |
+| `too_complex`      | `parse()`, `layOutSlips()`         | The result would repeat the same content too often    |
 | `invalid_part`     | `joinParts()`                      | It is not a part, or its position is broken           |
 | `mixed_parts`      | `joinParts()`                      | The parts belong to different sets                    |
 | `incomplete_parts` | `joinParts()`                      | Some parts are missing                                |

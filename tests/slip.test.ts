@@ -142,6 +142,32 @@ describe("layOutSlips", () => {
     assert.deepEqual(show(slip!.dispenser), [["医療機関", "見本病院", "hospital"]]);
   });
 
+  it("keeps second directions, and never mixes their quantity with the first", () => {
+    const first = "301,1,朝,7,日分,1,1,,1";
+    const [slip] = layOutSlips(encode([VERSION, "5,20260401,1", "201,1,A,1,錠", first, "301,1,夜,14,日分,3,1,,1"]));
+    const [group] = slip!.groups;
+    assert.deepEqual([group!.dosageForm, group!.usage, group!.quantity], ["internal", ["朝", "夜"], "7日分"]);
+    assert.deepEqual(show(group!.notes), [["数量", "14日分", null]]);
+  });
+
+  it("keeps every doctor, and a date that cannot be read", () => {
+    const doctors = ["55,医師A,,1", "201,1,A,1,錠", "55,医師B,,1", "201,1,B,1,錠", "55,医師C,,1"];
+    const [slip] = layOutSlips(encode([VERSION, "5,2026ABCD,1", ...doctors]));
+    assert.deepEqual(show(slip!.groups[0]!.notes), [
+      ["処方医", "医師A", "doctor"],
+      ["処方医", "医師B", "doctor"],
+    ]);
+    assert.deepEqual(show(slip!.prescriber), [["処方医", "医師C", "doctor"]]);
+    assert.deepEqual([slip!.date, show(slip!.notes)], [null, [["日付", "2026ABCD", null]]]);
+
+    const [late] = layOutSlips(encode([VERSION, "5,20260401,1", "201,1,A,1,錠", "55,医師A,,1", "201,2,B,1,錠"]));
+    assert.deepEqual(late!.prescriber, []);
+    assert.deepEqual(
+      late!.groups.map(({ notes }) => notes.length),
+      [0, 1],
+    );
+  });
+
   it("refuses one part of a divided set", () => {
     assert.throws(() => layOutSlips(divide(simple(), [6])[0]!), { code: "split_payload" });
   });
