@@ -1,6 +1,6 @@
 {
   "name": "jahis-techo-codec",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Reads and writes JAHIS TC, the data in the QR codes of Japanese electronic medication notebooks (お薬手帳)",
   "keywords": [
     "jahis",
