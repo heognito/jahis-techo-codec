@@ -14,7 +14,7 @@ const RANGES: readonly (readonly [first: number, last: number])[] = [
 ];
 
 /** Characters that decoders disagree about. Either one of a pair is accepted. */
-const VARIANTS = ["〜～", "−－", "—―", "‖∥", "¢￠", "£￡", "¬￢"];
+const VARIANTS = ["〜～", "−－", "—―", "‖∥", "¢￠", "£￡", "¬￢", "\u00c5\u212b"];
 
 /** Builds a table from characters to bytes, because the standard library can only decode. */
 function createTable(): ReadonlyMap<string, readonly number[]> {

@@ -17,7 +17,7 @@ const sizeOf = ({ raw }: EncodedLine): number => raw.length + LINE_END_LENGTH;
  * @returns the parts in order. A payload that already fits is returned alone, as a copy with the same bytes
  * @throws {JahisTcError} `not_jahis_tc` or `split_payload`
  * @throws {JahisTcEncodeError} `invalid_value` for an option, or `too_long` when `maxBytes` is too small
- * @experimental The options and the result can change in any version.
+ * @experimental The options and the result can change in any MINOR version.
  */
 export function divide(payload: Uint8Array, { id, maxBytes }: DivideOptions): Uint8Array<ArrayBuffer>[] {
   // The option makes a string an error. The parts would silently be in UTF-8, which pharmacies cannot read.
@@ -36,9 +36,14 @@ export function divide(payload: Uint8Array, { id, maxBytes }: DivideOptions): Ui
   // The number of parts is not known yet, so leave space for the longest control line.
   const available = maxBytes - sizeOf(version) - sizeOf(controlLine(MAX_PARTS, MAX_PARTS));
 
+  const contents = lines.filter((one) => !isSplitControl(one));
+  if (contents.length === 0) {
+    // Only blank lines made it too large.
+    return sizeOf(version) <= maxBytes ? [joinLines([version])] : fail("too_long", "maxBytes");
+  }
   const parts: Line[][] = [];
   let used = Number.POSITIVE_INFINITY;
-  for (const line of lines.filter((one) => !isSplitControl(one))) {
+  for (const line of contents) {
     const size = sizeOf(line);
     if (size > available) fail("too_long", "maxBytes");
     if (used + size > available) {

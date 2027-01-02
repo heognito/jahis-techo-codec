@@ -42,6 +42,8 @@ function textOf(value: unknown, path: string): string {
 }
 
 const COMMA = 0x2c;
+/** A character with the marks that belong to it, such as a separate voiced sound mark. */
+const COMBINED = /\P{M}\p{M}+/gu;
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 
 /**
@@ -53,7 +55,11 @@ export function createLineWriter(version: number, replaces = false): LineWriter 
     // A line break inside a value could start a record that nobody asked for.
     if (CONTROL_CHARACTER.test(value)) fail("unsupported_character", path);
     // The specification requires a full-width comma, because a half-width one separates fields (table 3-4).
-    const text = value.trim().normalize("NFC").replaceAll(",", "，");
+    // Only marks are composed. Normalizing everything would also replace some variants of kanji in names.
+    const text = value
+      .trim()
+      .replace(COMBINED, (combined) => combined.normalize("NFC"))
+      .replaceAll(",", "，");
     return [...text].flatMap(
       (character) => bytesOf(character) ?? (replaces ? REPLACEMENT : fail("unsupported_character", path)),
     );
