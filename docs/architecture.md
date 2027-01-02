@@ -34,12 +34,14 @@ flowchart TB
     split[split.ts<br>divided data]
     version[version.ts<br>signature]
     values[values.ts<br>dates and amounts]
+    limits[limits.ts<br>repetition]
     lines[lines.ts<br>bytes and lines]
     input[input.ts<br>encoding]
     spec[spec/<br>layouts and codes]
 
     index --> parse & describe & slip
     parse & slip --> segments
+    segments --> limits
     segments --> split
     describe & split --> version
     parse & describe & slip --> values
@@ -60,6 +62,7 @@ flowchart TB
 | `version.ts` | Recognizes the data and its version |
 | `split.ts` | Finds, groups and joins the parts of divided data |
 | `segments.ts` | Divides a payload into records. `parse()` and `layOutSlips()` share it, so they always agree |
+| `limits.ts` | Stops data whose result would repeat the same content too often |
 | `parse/` | Creates the records: `visit.ts` for visits, `self-purchase.ts` for over-the-counter medicines |
 | `describe.ts` | Adds headings to every line |
 | `slip.ts` | Arranges a record like a sticker, with one handler for each record type |
@@ -158,6 +161,7 @@ Payloads come from strangers. The measures are:
 | --- | --- |
 | Crash by broken data | Only `JahisTcError` is thrown. Tests feed randomly broken data to all functions |
 | Slow processing by crafted data | Lines are grouped once, and all regular expressions take linear time. A test measures it |
+| Small data with a huge result | `too_complex` limits how often shared lines are repeated |
 | Codes such as `constructor` or `__proto__` | Codes are looked up in a `Map`, not in an object |
 | Text that creates extra records when data is written | Control characters are errors, and commas become full-width |
 | Personal information in logs | Error messages are fixed texts, and nothing is logged |

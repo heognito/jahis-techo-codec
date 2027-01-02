@@ -37,7 +37,7 @@ import { readFile } from "node:fs/promises";
 const payload = await readFile("notebook.csv"); // Buffer は Uint8Array でもある。
 ```
 
-大きさの上限はない。誰からでもデータを受け取るなら、渡す前に大きさを制限する。
+データの大きさに上限はない。誰からでもデータを受け取るなら、渡す前に大きさを制限する。上限があるのは、繰り返しだけである。患者についての行は記録ごとに繰り返すので、細工したデータではメモリーを使い切るおそれがある。繰り返しが約 16 MB を超えるデータは `too_complex` になる。実際の手帳が近づく量ではない。
 
 ## 記録を読む
 
@@ -144,7 +144,7 @@ for (const slip of layOutSlips(payload)) {
 | `invalid_value` | 日付、量、日数などのどれかが読めなかった | 人に入れてもらう |
 | `missing_dosage_form` | 分かる剤形がないので、`internal` とみなした | 人に選んでもらう |
 | `missing_unit` | 単位のない薬がある | 人に入れてもらう |
-| `unmapped_data` | 結果に入らないレコードがある | `describe()` で原文を見せる |
+| `unmapped_data` | アレルギー歴や、同じ薬への 2 つ目の用法のように、結果に入らない行がある | `describe()` で原文を見せる |
 
 患者の情報はどの記録にも属さない。そのため、患者の値が読めないときは、警告なしで `null` にする。
 
@@ -156,6 +156,7 @@ for (const slip of layOutSlips(payload)) {
 | ------------------ | -------------------------- | -------------------------------------------- |
 | `not_jahis_tc`     | `isJahisTc()` 以外のすべて | 別の種類のデータである                       |
 | `split_payload`    | `parse()`、`layOutSlips()` | 分割されたデータの 1 つである。先につなぐ    |
+| `too_complex`      | `parse()`、`layOutSlips()` | 結果の中で、同じ内容の繰り返しが多すぎる     |
 | `invalid_part`     | `joinParts()`              | 分割されたデータではないか、番号が壊れている |
 | `mixed_parts`      | `joinParts()`              | 別の組のデータが混ざっている                 |
 | `incomplete_parts` | `joinParts()`              | 足りないものがある                           |

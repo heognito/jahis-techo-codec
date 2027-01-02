@@ -1,7 +1,7 @@
 /**
  * Functions that create JAHIS TC data.
  *
- * They are experimental: they can change or disappear in any version, without a new major version.
+ * They are experimental: they can change or disappear in a MINOR version, without a new MAJOR version.
  * @module
  */
 export { divide } from "./divide.ts";

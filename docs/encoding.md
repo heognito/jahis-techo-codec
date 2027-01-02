@@ -6,7 +6,7 @@ English | [日本語](encoding.ja.md)
 
 > [!WARNING]
 >
-> **Experimental.** These functions can change or disappear in any version, without a new major version. Pin the exact version if you use them. The data has been tested with this library only, not with the systems of pharmacies and hospitals. Test it with the system that will read it, and let a person compare the result with the original.
+> **Experimental.** These functions can change or disappear in a MINOR version, without a new MAJOR version. Pin the exact version if you use them. The data has been tested with this library only, not with the systems of pharmacies and hospitals. Test it with the system that will read it, and let a person compare the result with the original.
 
 ## Example
 
@@ -111,11 +111,11 @@ flowchart LR
 - Checks what is required. Data from a provider needs more than data from a patient, as in the specification.
 - Checks the length of every value in bytes.
 
-It never shortens or leaves out a value. It only changes the form of a text: a half-width comma becomes a full-width one, as the specification requires, spaces around it are removed, and combining characters are composed.
+It never shortens or leaves out a value. It only changes the form of a text: a half-width comma becomes a full-width one, as the specification requires, spaces around it are removed, and combining marks, such as a separate voiced sound mark, are composed with the character before them.
 
 ## Characters
 
-Only the characters of JIS X 0201 and JIS X 0208-1983 can be written, as the specification says. Characters such as `髙`, `①`, `凜` and emoji are not among them. Another system could show them as something else.
+Only the characters of JIS X 0201 and JIS X 0208-1983 can be written, as the specification says. Characters such as `髙`, `①`, `凜`, variants of kanji such as `福` (U+FA1B), and emoji are not among them. Another system could show them as something else.
 
 By default, such a character is an error, so that a person can choose another spelling. For the name of a patient, the specification recommends writing the whole name in katakana. With `encode(input, { unsupportedCharacters: "replace" })`, each of them becomes `■`.
 

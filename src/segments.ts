@@ -1,5 +1,6 @@
 import { JahisTcError } from "./errors.ts";
 import { toSameKind } from "./input.ts";
+import type { RepetitionLimit } from "./limits.ts";
 import { joinLines, recordNumberOf, splitLines, type Line } from "./lines.ts";
 import { RECORDS } from "./spec/records.ts";
 import { isSplitControl, partOfLines } from "./split.ts";
@@ -37,9 +38,14 @@ const OTC: ReadonlySet<string> = new Set([RECORDS.otc, RECORDS.otcIngredient].ma
  *
  * `parse()` and `layOutSlips()` both start here, so that prescriptions of different dates are never mixed. RP numbers
  * start again from 1 on each date.
- * @throws {JahisTcError} `not_jahis_tc` or `split_payload`
+ * @param limit counts the shared lines, which every record repeats
+ * @throws {JahisTcError} `not_jahis_tc`, `split_payload` or `too_complex`
  */
-export function segmentPayload(payload: Payload, options?: ReadOptions): SegmentedPayload {
+export function segmentPayload(
+  payload: Payload,
+  options: ReadOptions | undefined,
+  limit: RepetitionLimit,
+): SegmentedPayload {
   const source = openPayload(payload, options);
   const all = splitLines(source);
   if (partOfLines(all)) throw new JahisTcError("split_payload");
@@ -59,6 +65,7 @@ export function segmentPayload(payload: Payload, options?: ReadOptions): Segment
     else visit.push(line);
   }
 
+  limit.repeat(joinLines(shared).length, visits.length + (otc.length > 0 ? 1 : 0));
   const toSegment = (kind: Segment["kind"], own: readonly Line[]): Segment => {
     const lines = [...shared, ...own];
     return { kind, own, lines, payload: toSameKind(payload, { ...source, bytes: joinLines([version, ...lines]) }) };

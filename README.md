@@ -80,7 +80,7 @@ Reading the image of a QR code is not part of this library. Use any reader that 
 | `describe(payload)`     | Shows every line and field with a heading                                 |
 | `layOutSlips(payload)`  | Arranges records like the stickers in a paper notebook                    |
 
-[Creating data](docs/encoding.md) with `encode()` and `divide()` is experimental. It has its own entry point, `jahis-techo-codec/experimental`, and can change in any version.
+[Creating data](docs/encoding.md) with `encode()` and `divide()` is experimental. It has its own entry point, `jahis-techo-codec/experimental`, and can change in a MINOR version.
 
 Divided data, browsers, warnings, errors and the meaning of each value are explained in [Usage](docs/usage.md).
 

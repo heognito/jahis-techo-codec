@@ -80,7 +80,7 @@ QR コードの画像を読む機能はない。[zxing-wasm](https://github.com/
 | `describe(payload)`     | すべての行と項目を、見出しを付けて見せる                 |
 | `layOutSlips(payload)`  | 記録を、紙の手帳のシールの形に並べる                     |
 
-`encode()` と `divide()` で[データを作る](docs/encoding.ja.md)機能は、実験的なものである。`jahis-techo-codec/experimental` から読み込み、どの版でも変わることがある。
+`encode()` と `divide()` で[データを作る](docs/encoding.ja.md)機能は、実験的なものである。`jahis-techo-codec/experimental` から読み込み、MINOR の版で変わることがある。
 
 分割されたデータ、ブラウザでの使い方、警告、エラー、値の意味は、[使い方](docs/usage.ja.md)に書く。
 

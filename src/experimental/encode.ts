@@ -155,7 +155,7 @@ function medicationLines(
 ): EncodedLine[] {
   const { code, genericCode, genericName } = medication;
   // A code in an unknown system cannot be written, because its number is not known.
-  if (code?.system === null) fail("invalid_value", `${path}.code`);
+  if (code && !code.system) fail("invalid_value", `${path}.code`);
   // Otherwise the error would name the type of the code, which the caller did not write.
   if (genericCode && version < 8) fail("unsupported_version", `${path}.genericCode`);
   if (code && !code.value) fail("missing_value", `${path}.code`);
@@ -244,30 +244,28 @@ function prescriptionLines(
     if (hasDoctors && !doctor) fail("missing_value", `${path}.doctor`);
     if (!usage && (isFromProvider || usageSupplements.length > 0)) fail("missing_value", `${path}.usage`);
 
-    const lines: EncodedLine[] = [];
+    const doctorLines: EncodedLine[] = [];
     if (doctor) {
       const key = JSON.stringify([doctor.name, doctor.department ?? ""]);
       if (key !== currentDoctor) {
         const { name, department } = doctor;
-        lines.push(writer.line(RECORDS.doctor, `${path}.doctor`, { name, department, author }, ["name"]));
+        doctorLines.push(writer.line(RECORDS.doctor, `${path}.doctor`, { name, department, author }, ["name"]));
       }
       currentDoctor = key;
     }
-    lines.push(
+    return [
+      ...doctorLines,
       ...medications.flatMap((medication, position) =>
         medicationLines(context, medication, `${path}.medications[${position}]`, shared),
       ),
-    );
-    if (usage) lines.push(usageLine(context, usage, `${path}.usage`, shared, isByHospital));
-    lines.push(
+      ...(usage ? [usageLine(context, usage, `${path}.usage`, shared, isByHospital)] : []),
       ...usageSupplements.map((text, position) =>
         writer.line(RECORDS.usageSupplement, `${path}.usageSupplements[${position}]`, { ...shared, text }, ["text"]),
       ),
       ...cautions.map((text, position) =>
         writer.line(RECORDS.prescriptionCaution, `${path}.cautions[${position}]`, { ...shared, text }, ["text"]),
       ),
-    );
-    return lines;
+    ];
   });
 }
 
@@ -357,15 +355,15 @@ function visitLines(context: Context, visit: VisitInput, path: string): EncodedL
 /**
  * Creates JAHIS TC data.
  *
- * It writes the newest version unless `options.version` is set, numbers and orders the records, and checks what the specification requires. A value is
- * never shortened or left out. If it cannot be written, an error says where the problem is.
+ * It writes the newest version unless `options.version` is set, numbers and orders the records, and checks what the
+ * specification requires. A value is never shortened or left out. If it cannot be written, an error says where the problem is.
  *
  * Only the form of a text is changed: a half-width comma becomes a full-width one, as the specification requires, spaces
- * around it are removed, and combining characters are composed (Unicode NFC).
+ * around it are removed, and combining marks are composed with the character before them.
  * @returns the bytes to put in a QR code, always in Shift_JIS. Give them to a QR code generator as bytes: as a string,
  * most generators would write them in UTF-8. Use `divide()` if they do not fit in one
  * @throws {JahisTcEncodeError}
- * @experimental The input and the output can change in any version.
+ * @experimental The input and the output can change in any MINOR version.
  */
 export function encode(input: NotebookInput, options: EncodeOptions = {}): Uint8Array<ArrayBuffer> {
   const { direction, patient, histories = [], otc = [], memos = [], visits = [], familyPharmacists = [] } = input;

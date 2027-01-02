@@ -79,8 +79,9 @@ The documents Ver. 1.1 and Ver. 2.0 to 2.6 were compared in December 2026. Ver. 
 The document leaves some cases open, and real data does not always follow it. This is how they are handled.
 
 - **Date**: record 5 is the date of dispensing if the fee table of record 11 is 4 (dispensing), and the date of prescription if it is another. If there is no fee table, a record 51 means that it was a pharmacy, because only pharmacies write it.
-- **Doctor**: record 55 applies to all medications until the next record 55.
+- **Doctor**: record 55 applies to all medications until the next record 55. A medication before the first one has no doctor.
 - **Records 281 and 291** have an RP number but not the medication. They are about the record 201 just before them.
+- **Lines that `parse()` has no place for**: a second record 1, 11, 51 or 301 (for the same RP number), directions without a medication, a doctor without a medication, a record 281 or 291 before the first medication, and a record 51 when a hospital dispensed the medicine itself. The first record counts, and a warning (`unmapped_data`) says so. `layOutSlips()` shows their text too.
 - **Missing dosage form**: `internal` is assumed, with a warning.
 - **Lines before the first date** that belong to a visit, such as a medication, are not in the result of `parse()`. A warning (`unmapped_data`) says so.
 - **Over-the-counter medicines** have neither a date nor a place of purchase, so these are `null`.

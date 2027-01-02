@@ -311,6 +311,32 @@ suite("encode", () => {
     }
   });
 
+  it("writes Å in each of its forms, and never replaces a variant of a kanji", () => {
+    const nameOf = (name: string, options?: EncodeOptions) =>
+      parse(encode({ direction: "patient_to_provider", patient: { ...PATIENT, name } }, options)).patient!.name;
+    for (const name of ["\u212b", "\u00c5", "A\u030a"]) assert.equal(nameOf(name).normalize("NFC"), "\u00c5");
+    assert.equal(nameOf("か\u3099"), "が");
+    // Normalizing would silently turn this into U+798F.
+    assert.throws(() => nameOf("\ufa1b"), { code: "unsupported_character", path: "patient.name" });
+    assert.equal(nameOf("\ufa1b", { unsupportedCharacters: "replace" }), "■");
+  });
+
+  it("writes more medications than a function can take arguments", () => {
+    const medications = Array.from({ length: 150_000 }, () => ({ name: "A" }));
+    const visits = [{ date: "2026-04-01", prescriptions: [{ medications }] }];
+    const payload = encode({ direction: "patient_to_provider", patient: PATIENT, visits });
+    assert.equal(linesOf(payload).length, medications.length + 3);
+  });
+
+  it("refuses a code without a system", () => {
+    const code = { value: "123" };
+    fails(
+      fromPharmacy({ prescriptions: [{ medications: [{ ...TABLET, code } as never], usage: USAGE }] }),
+      "invalid_value",
+      "visits[0].prescriptions[0].medications[0].code",
+    );
+  });
+
   it("counts length in bytes", () => {
     const name = (text: string) => fromPharmacy({ pharmacist: { name: text } });
     assert.ok(encode(name("あ".repeat(20))));
@@ -485,6 +511,12 @@ suite("divide", () => {
   it("removes the control line of a set of one before it divides", () => {
     const single = encodeLines([...simple(), "911,1,1,1"]);
     assert.deepEqual(joinParts(divide(single, { id: "2", maxBytes: 100 })), encodeLines(simple()));
+  });
+
+  it("never returns nothing for data without content", () => {
+    const blank = encodeLines(["JAHISTC08,1", "", ""]);
+    assert.deepEqual(divide(blank, { id: "1", maxBytes: 13 }).map(textOf), ["JAHISTC08,1\r\n"]);
+    assert.throws(() => divide(blank, { id: "1", maxBytes: 12 }), { code: "too_long", path: "maxBytes" });
   });
 
   it("refuses options and data that cannot work", () => {
