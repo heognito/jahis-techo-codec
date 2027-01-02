@@ -16,6 +16,7 @@ Read the documents that matter for your task first, starting from [docs/README.m
 - Do not copy text or tables from the specification, and do not claim conformance to it. See [Licenses](docs/licenses.md).
 - `src/experimental/` creates data. It must refuse what it cannot write exactly, and never shorten, drop or guess a value.
 - The exports of `src/index.ts` are the public API. Follow [Versioning](docs/versioning.md) when you change them.
+- A new feature must keep forward compatibility: older versions with the same MAJOR number must be able to read what it writes. See [Versioning](docs/versioning.md#compatibility-of-new-features).
 
 ## Comments
 

@@ -33,6 +33,16 @@ These can change at any time as well: headings and other texts in Japanese, erro
 - When a wrong value of a medicine is corrected, the changelog says so clearly, because stored data may be wrong too.
 - The version of the library has nothing to do with the version of the specification.
 
+## Compatibility of new features
+
+A new feature must always keep forward compatibility. A feature that cannot do so is not added in a MINOR version.
+
+- **Forward: older versions can read what newer ones write.** Every version with the same MAJOR number can read a `payload`, joined data, and data from `encode()` that a newer one returned. An older version reads the parts it knows, and reports the rest with a warning. So the library never adds marks or fields of its own to the data.
+- **Backward: code for an older version keeps working.** Within the same MAJOR number, existing functions accept the same arguments, and existing values keep their meaning. A new option is optional, and without it nothing changes.
+- **Values can be added.** Applications have to ignore properties they do not know, and have a default case for new warning and error codes.
+
+Each new feature comes with a test for this, and its pull request says how compatibility is kept.
+
 ## Supported versions
 
 - Only the latest version gets fixes. There are no branches for older versions.
