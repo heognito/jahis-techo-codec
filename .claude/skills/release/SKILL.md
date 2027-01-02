@@ -1,6 +1,6 @@
 ---
 name: release
-description: Release a new version - choose the version, write the changelogs, open a pull request, and after the merge push the tag, which makes a draft release on GitHub. Use it only when the user explicitly asks for a release, never on your own during other work.
+description: Release a new version - choose the version, write the changelogs, open a pull request, and after the merge push the tag, which publishes to npm and makes a draft release on GitHub. Use it only when the user explicitly asks for a release, never on your own during other work.
 argument-hint: "[version]"
 ---
 
@@ -16,7 +16,7 @@ Follow [Versioning](../../../docs/versioning.md) and [Releasing](../../../docs/r
 6. Run `npm version <version> --no-git-tag-version` and `npm run check`.
 7. Create the branch `chore/release-v<version>`, and commit the changelogs, `package.json` and `package-lock.json` as `chore(release): v<version>`.
 8. `main` only accepts pull requests. **Ask before you push** the branch, open the pull request with the `pr-message` skill, and merge it. Merge with `gh pr merge --merge`.
-9. Switch to `main` and run `git pull --ff-only`. Run `npm run release:tag` and show its output. **Ask before you push the tag.** Then run `npm run release:tag -- --push`.
-10. Report the version and the link to the workflow run. The user reviews the draft, publishes it, and publishes to npm. Do not do these for them.
+9. Switch to `main` and run `git pull --ff-only`. Run `npm run release:tag` and show its output. **Ask before you push the tag**, and say that this publishes to npm and cannot be undone. Then run `npm run release:tag -- --push`.
+10. Report the version and the link to the workflow run. The workflow publishes to npm. The user reviews the draft and publishes it. Do not do this for them.
 
 If something fails, report what was already done and how to undo it. Never move or delete a tag that was pushed.
